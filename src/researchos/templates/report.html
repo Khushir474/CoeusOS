@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ r.title }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400&display=swap" rel="stylesheet">
+<style>{{ css|safe }}</style>
+</head>
+<body>
+<article>
+
+<header class="cover">
+  <p class="eyebrow">{{ 'Solution brief' if st.mode == 'solve' else 'Research brief' }} · {{ date }}</p>
+  <h1>{{ r.title }}</h1>
+  {% if r.subtitle %}<p class="subtitle">{{ r.subtitle }}</p>{% endif %}
+  <dl class="meta">
+    <div><dt>Judged by</dt><dd>{{ judge }} <span class="muted">(rotating judge)</span></dd></div>
+    <div><dt>Models</dt><dd>{% for m in models %}{{ m.name }}{% if m.status != 'done' %} <span class="muted">({{ m.status }})</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>
+    <div><dt>Confidence</dt><dd class="conf conf-{{ v.confidence }}">{{ v.confidence|default('—')|capitalize }}</dd></div>
+  </dl>
+</header>
+
+<section class="summary">
+  <h2 class="label">The answer</h2>
+  <p class="lead">{{ md(r.summary)|safe }}</p>
+  {% if r.key_points %}<ul class="points">{% for p in r.key_points %}<li>{{ md(p)|safe }}</li>{% endfor %}</ul>{% endif %}
+  {% if v.recommendation %}<div class="callout"><span class="label">Recommendation</span>{{ md(v.recommendation)|safe }}
+    {% if v.confidence_reason %}<p class="muted small">Confidence {{ v.confidence }}: {{ v.confidence_reason }}</p>{% endif %}</div>{% endif %}
+</section>
+
+{% for s in sections %}
+<section>
+  <h2>{{ s.title }}</h2>
+  {{ s.html|safe }}
+  {% if s.exhibit and s.exhibit.rows %}
+  <figure class="exhibit">
+    <figcaption><span class="label">Exhibit {{ loop.index }}</span> {{ s.exhibit.title }}</figcaption>
+    <table>
+      <thead><tr>{% for c in s.exhibit.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in s.exhibit.rows %}<tr>{% for c in row %}<td>{{ md(c|string)|safe }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+    {% if s.exhibit.source_refs %}<p class="src">Source: {% for n in s.exhibit.source_refs %}<a class="cite" href="#ref-{{ n }}">{{ n }}</a>{% endfor %}</p>{% endif %}
+  </figure>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if dm %}
+<section>
+  <h2>Decision matrix: how each proposed solution scores on your criteria</h2>
+  <figure class="exhibit">
+    <table>
+      <thead><tr><th>Option</th>{% for c in dm.criteria %}<th>{{ c }}</th>{% endfor %}<th>Proposed by</th></tr></thead>
+      <tbody>{% for o in dm.options %}<tr><td><strong>{{ o.name }}</strong>{% if o.note %}<br><span class="muted small">{{ o.note }}</span>{% endif %}</td>
+        {% for c in dm.criteria %}<td class="score s{{ o.scores[c]|default(0) }}">{{ o.scores[c]|default('–') }}</td>{% endfor %}<td class="small">{{ o.who }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="src">Scores 1–5 assigned by the judge ({{ judge }}).</p>
+  </figure>
+  {% if v.plan %}<h3>Plan</h3><ol>{% for p in v.plan %}<li>{{ md(p)|safe }}</li>{% endfor %}</ol>{% endif %}
+  {% if v.premortem %}<h3>Pre-mortem: why this could fail</h3><ul>{% for p in v.premortem %}<li>{{ md(p if p is string else (p.reason ~ ' — ' ~ p.mitigation))|safe }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+
+{% if disagreements or v.what_would_change or v.open_questions %}
+<section class="honesty">
+  <h2>Where the models disagreed, and what is still uncertain</h2>
+  {% for d in disagreements %}
+  <div class="dis">
+    <h3>{{ d.topic }}</h3>
+    <ul>{% for p in d.positions %}<li><span class="who">{{ p.who }}</span> {{ p.position }}</li>{% endfor %}</ul>
+    <p><span class="label">Assessment</span> {{ md(d.assessment)|safe }}</p>
+  </div>
+  {% endfor %}
+  {% if v.what_would_change %}<h3>What would change this recommendation</h3><ul>{% for x in v.what_would_change %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+  {% if v.open_questions %}<h3>Open questions</h3><ul>{% for x in v.open_questions %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+
+{% if r.next_steps %}
+<section><h2>Next steps</h2><ol>{% for x in r.next_steps %}<li>{{ md(x)|safe }}</li>{% endfor %}</ol></section>
+{% endif %}
+
+<section class="refs">
+  <h2 class="label">Sources</h2>
+  <ol>
+  {% for s in sources %}
+    <li id="ref-{{ s.n }}" value="{{ s.n }}">
+      <a href="{{ s.url }}">{{ s.title or s.url }}</a>{% if s.publisher %}, {{ s.publisher }}{% endif %}{% if s.date %}, {{ s.date }}{% endif %}
+      <span class="refmeta">cited by {{ s.cited_by_names|join(', ') or '—' }} · {{ s.check }}</span>
+    </li>
+  {% endfor %}
+  </ol>
+  {% if others %}<p class="muted small">{{ others }} further sources cited by the models are listed in the run folder (sources.json).</p>{% endif %}
+</section>
+
+<section class="method">
+  <h2 class="label">Method</h2>
+  <p>Each model answered the brief independently, with web search, without seeing the others. Answers were
+  anonymised and compared claim by claim; cited pages were fetched and checked against the claims they back.
+  {% if st.depth >= 3 %}Models then reviewed each other's anonymised answers. {% endif %}A judge model weighed the
+  evidence and wrote the verdict. Depth {{ st.depth }} of 4.</p>
+  <p><strong>Judge:</strong> {{ judge }} (rotating).{% for s in switches %} During “{{ s.step }}” the judge failed and {{ s.to }} took over ({{ s.reason }}).{% endfor %}</p>
+  {% if scores %}
+  <table class="small">
+    <thead><tr><th>Model</th><th>Judge score</th><th>Strengths</th><th>Weaknesses</th>{% if st.peer_ranking %}<th>Peer rank</th>{% endif %}</tr></thead>
+    <tbody>{% for s in scores %}<tr><td>{{ s.who }}</td><td>{{ s.score }}/10</td><td>{{ s.strengths }}</td><td>{{ s.weaknesses }}</td>{% if st.peer_ranking %}<td>{{ st.peer_ranking.get(st.labels[s.label], '—') }}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  <p class="muted small">Question: “{{ st.question }}” · Run {{ st.id }}</p>
+</section>
+
+</article>
+</body>
+</html>

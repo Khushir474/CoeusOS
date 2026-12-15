@@ -9,11 +9,13 @@ judge compares, checks sources, recommends → user signs off → consulting-sty
 - `lessons-learned.md` — things that broke and what fixed them.
 
 ## Status
-PRD drafted 2026-12-15. **No build until the user explicitly says go.**
+Sprint 1 MVP built on branch `spike-adapters` (2026-12-15). Code: `src/researchos/` — `models.py`
+(adapters), `pipeline.py` (run steps), `prompts.py`, `report.py` + `templates/`, `server.py` + `static/`.
+Run `uv run pytest -q` and `uv run researchos check` before and after changes.
 
 ## Rules
-- $0 extra is a hard requirement: CLIs (`claude -p`, `codex --search exec`, `gemini -p`) for
-  Claude/ChatGPT/Gemini; scripted Playwright browser (persistent profile) for Perplexity + meta.ai;
+- $0 extra is a hard requirement: CLIs (`claude -p`, `gemini -p`) for Claude/Gemini; scripted
+  Playwright + installed Chrome (persistent profile) for ChatGPT (plan blocks Codex), Perplexity, meta.ai;
   Paste mode as fallback. Paid APIs off by default. Never an AI-driven browser (burns tokens).
 - Judge rotates among CLI models and must be named in UI + report; every citation names its AI.
 - Every run logs to its folder's `run.log.jsonl`. Never swallow a provider error.
