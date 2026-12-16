@@ -7,6 +7,7 @@ import json
 import pathlib
 import random
 import re
+import secrets
 import time
 
 from . import prompts, sources
@@ -91,6 +92,20 @@ class Run:
         self.state["models"][m].update(kw)
         self.save()
 
+    def tagged(self, text):
+        st = self.state
+        return f"[ResearchOS project {st.get('tag', '?')} · {st.get('title') or st['question'][:60]}]\n\n{text}"
+
+    async def ask_in_thread(self, m, prompt, search, timeout):
+        """One chat per model per project: the first call opens it, later calls continue it."""
+        threads = self.state.setdefault("threads", {})
+        r = await ask(m, self.tagged(prompt), search=search, timeout=timeout,
+                      thread=threads.get(m), keep=True)
+        if r.get("thread") and threads.get(m) != r["thread"]:
+            threads[m] = r["thread"]
+            self.log("thread", model=m, thread=r["thread"])
+        return r
+
     def write(self, name, text):
         p = self.dir / name
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -131,6 +146,11 @@ class Run:
         raise ModelError(f"{step} failed on every judge: {last_err}")
 
 
+def new_tag():
+    """Project ID shown at the top of every chat this run opens on every platform."""
+    return "ROS-" + "".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(4))
+
+
 # ---------- create + brief ----------
 
 async def create(question, mode, depth, models, outdir, links, files):
@@ -150,7 +170,8 @@ async def create(question, mode, depth, models, outdir, links, files):
     run.state = {"id": run.id, "dir": str(folder), "question": question, "mode": mode, "depth": depth,
                  "status": "briefing", "created": dt.datetime.now().isoformat(timespec="seconds"),
                  "judge": pick_judge(models), "models": {m: {"status": "queued"} for m in models},
-                 "links_in": links, "files_in": [f[0] for f in files]}
+                 "links_in": links, "files_in": [f[0] for f in files],
+                 "tag": new_tag(), "threads": {}}
     run.save()
     idx = [r for r in load_json(INDEX, []) if r["id"] != run.id]
     save_json(INDEX, [{"id": run.id, "dir": str(folder), "question": question,
@@ -213,7 +234,7 @@ async def _answer(run, m, prompt):
         run.model(m, status="running", started=time.time())
         run.log("model_started", model=m, route=MODELS[m]["route"])
         try:
-            r = await ask(m, prompt, search=True, timeout=timeout)
+            r = await run.ask_in_thread(m, prompt, search=True, timeout=timeout)
             run.model(m, status="done", secs=r["secs"], route=r["route"], usage=r.get("usage"))
             run.log("model_done", model=m, secs=r["secs"], chars=len(r["text"]), links=len(r["links"]))
             return r
@@ -322,7 +343,9 @@ async def _execute(run, prompt):
                 continue
             run.write(f"review/{m}.md", txt)
             reviews_text += f"\n=== Reviewer {reviewers.index(m) + 1} ===\n{clip(txt, 6000)}\n"
-            for pos, L in enumerate(parse_ranking(txt), 1):
+            # the reviewer reviews in its own chat, so it can spot its own answer: drop that vote
+            own = [L for L, mm in labels.items() if mm == m]
+            for pos, L in enumerate([L for L in parse_ranking(txt) if L not in own], 1):
                 positions.setdefault(L, []).append(pos)
         ranking = {L: round(sum(p) / len(p), 2) for L, p in positions.items()}
         st["peer_ranking"] = {labels[L]: v for L, v in ranking.items() if L in labels}
@@ -338,7 +361,7 @@ async def _execute(run, prompt):
 
 async def _review(run, m, answers):
     try:
-        r = await ask(m, prompts.peer_review(run.state["brief"], answers), search=False, timeout=600)
+        r = await run.ask_in_thread(m, prompts.peer_review(run.state["brief"], answers), search=False, timeout=600)
         run.log("review_done", model=m, secs=r["secs"])
         return r["text"]
     except ModelError as e:
@@ -365,7 +388,7 @@ async def followup(run, question):
     prompt = prompts.followup(st["brief"], v.get("answer_md", ""), question)
     j = st["judge"]
     try:
-        r = await ask(j, prompt, search=True, timeout=600)
+        r = await run.ask_in_thread(j, prompt, search=True, timeout=600)
         ans = r["text"]
     except ModelError as e:
         ans = f"Follow-up failed on {MODELS[j]['name']}: {e}"

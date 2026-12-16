@@ -1,7 +1,7 @@
 """ResearchOS command line.
 
   researchos            start the app (http://127.0.0.1:8765, or the next free port) and open it
-  researchos login      open the tool's Chrome window to log into ChatGPT / Perplexity / Meta AI once
+  researchos login      open the tool's Chrome window to log into ChatGPT / Perplexity / Meta AI once (Muse: see README)
   researchos check      ping every model with a one-line question, report pass/fail + seconds
   researchos run "question" [--models claude,chatgpt] [--depth 2] [--mode research|solve] [--report]
                         run the whole pipeline without the UI (failed models are skipped)

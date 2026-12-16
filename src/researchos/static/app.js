@@ -25,7 +25,7 @@ async function init() {
   $("#models").innerHTML = cfg.models.map((m) => `
     <button type="button" class="chip ${s.models.includes(m.id) && m.available ? "on" : ""}" data-model="${m.id}"
       ${m.available ? "" : "disabled title='Not installed — see README'"}>
-      <span class="dot ${m.route}"></span>${esc(m.name)}<small>${m.route === "cli" ? "CLI" : "browser"}</small></button>`).join("");
+      <span class="dot ${m.route}"></span>${esc(m.name)}<small>${m.route === "cli" ? "CLI" : m.route === "app" ? "Mac app" : "browser"}</small></button>`).join("");
   $("#depth").value = s.depth;
   $("#outdir").textContent = s.outdir;
   setMode(s.mode);
@@ -132,7 +132,7 @@ async function refresh() {
   last = st;
   $("#run-mode").textContent = `${st.mode === "solve" ? "Solve" : "Research"} · depth ${st.depth} (${DEPTH[st.depth]})`;
   $("#run-title").textContent = st.title || st.question;
-  $("#run-meta").innerHTML = `Judged by <b>${esc(name(st.judge))}</b> (rotating)` +
+  $("#run-meta").innerHTML = `Project <b>${esc(st.tag || "—")}</b> · Judged by <b>${esc(name(st.judge))}</b> (rotating)` +
     (st.judge_switches?.length ? ` · judge switched to ${esc(name(st.judge_switches.at(-1).to))} during ${esc(st.judge_switches.at(-1).step)}` : "");
   const cur = STEPS.indexOf(st.status);
   $("#steps").innerHTML = STEPS.filter((s) => s !== "reviewing" || st.depth >= 3)
@@ -155,6 +155,7 @@ function renderCards(st) {
     const secs = s.status === "running" && s.started ? Math.round(Date.now() / 1000 - s.started) : s.secs;
     return `<div class="card ${s.status}" data-model="${m}">
       <div class="card-top"><b>${esc(name(m))}</b><span class="status">${esc(s.status)}${secs ? ` · ${secs}s` : ""}${s.route === "paste" ? " · pasted" : ""}</span></div>
+      ${/^https?:/.test(st.threads?.[m] || "") ? `<a class="chat-link" href="${esc(st.threads[m])}" target="_blank" rel="noopener">Open this project's ${esc(name(m))} chat ↗</a>` : ""}
       ${s.error && s.status !== "done" ? `<p class="err">${esc(s.error)}</p>` : ""}
       ${waiting ? `<div class="actions">
           <button data-act="retry">Retry</button>

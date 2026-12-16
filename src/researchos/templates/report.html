@@ -16,6 +16,7 @@
   <h1>{{ r.title }}</h1>
   {% if r.subtitle %}<p class="subtitle">{{ r.subtitle }}</p>{% endif %}
   <dl class="meta">
+    <div><dt>Project</dt><dd>{{ st.tag|default('—') }}</dd></div>
     <div><dt>Judged by</dt><dd>{{ judge }} <span class="muted">(rotating judge)</span></dd></div>
     <div><dt>Models</dt><dd>{% for m in models %}{{ m.name }}{% if m.status != 'done' %} <span class="muted">({{ m.status }})</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>
     <div><dt>Confidence</dt><dd class="conf conf-{{ v.confidence }}">{{ v.confidence|default('—')|capitalize }}</dd></div>
@@ -102,6 +103,7 @@
   {% if st.depth >= 3 %}Models then reviewed each other's anonymised answers. {% endif %}A judge model weighed the
   evidence and wrote the verdict. Depth {{ st.depth }} of 4.</p>
   <p><strong>Judge:</strong> {{ judge }} (rotating).{% for s in switches %} During “{{ s.step }}” the judge failed and {{ s.to }} took over ({{ s.reason }}).{% endfor %}</p>
+  {% if st.threads %}<p><strong>Chats for project {{ st.tag }}:</strong> {% for m, t in st.threads.items() %}{{ names[m] }} {% if t.startswith('http') %}<a href="{{ t }}">{{ t }}</a>{% else %}<code>{{ t }}</code>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}. Each AI used one chat for this project; follow-ups continue it.</p>{% endif %}
   {% if scores %}
   <table class="small">
     <thead><tr><th>Model</th><th>Judge score</th><th>Strengths</th><th>Weaknesses</th>{% if st.peer_ranking %}<th>Peer rank</th>{% endif %}</tr></thead>

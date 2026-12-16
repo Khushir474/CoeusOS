@@ -1,6 +1,6 @@
 # ResearchOS
 
-Local web tool: one idea/question → Claude, ChatGPT, Perplexity, Muse answer it independently →
+Local web tool: one idea/question → Claude, ChatGPT, Gemini, Perplexity, Meta AI, Muse answer it independently →
 judge compares, checks sources, recommends → user signs off → consulting-style report.
 
 ## Where to look
@@ -14,8 +14,9 @@ Sprint 1 MVP built on branch `spike-adapters` (2026-12-15). Code: `src/researcho
 Run `uv run pytest -q` and `uv run researchos check` before and after changes.
 
 ## Rules
+- One chat per AI per project: prompts carry `[ResearchOS project ROS-XXXX · title]`; continue via `state.threads` (PRD decision log 2026-12-16).
 - $0 extra is a hard requirement: CLIs (`claude -p`, `agy -p`, Antigravity CLI) for Claude/Gemini; scripted
-  Playwright + installed Chrome (persistent profile) for ChatGPT (plan blocks Codex), Perplexity, meta.ai;
+  Playwright + installed Chrome (persistent profile) for ChatGPT (plan blocks Codex), Perplexity, meta.ai; Muse via its Mac app (`_muse` in models.py: CGEvent clicks, paste, Vision OCR);
   Paste mode as fallback. Paid APIs off by default. Never an AI-driven browser (burns tokens).
 - Judge rotates among CLI models and must be named in UI + report; every citation names its AI.
 - Every run logs to its folder's `run.log.jsonl`. Never swallow a provider error.

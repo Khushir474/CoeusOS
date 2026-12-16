@@ -64,7 +64,8 @@ What costs what:
 | ChatGPT | ChatGPT plan | Scripted browser on chatgpt.com (Codex CLI refuses GPT models on this plan — see §16) | $0 | yes |
 | Gemini | Google account (free) | Antigravity CLI `agy -p` (Gemini CLI dropped personal accounts 2026-06-18), Google login, free weekly quota | $0 | yes (built-in search) |
 | Perplexity | Perplexity subscription | Scripted browser: opens `perplexity.ai/search?q=…` in the tool's logged-in window, waits, reads answer + source list | $0 | yes, native |
-| Muse (Meta) | meta.ai, free | Scripted browser on meta.ai | $0 | as meta.ai provides |
+| Meta AI | meta.ai, free | Scripted browser on meta.ai | $0 | as meta.ai provides |
+| Muse (Meta) | Muse Mac app, free | Keyboard/mouse events into the app, OCR (macOS Vision) of its window out; one dedicated side chat | $0 | as Muse provides |
 
 Why this split: Claude and Gemini have official CLIs that run on your login, so they get the stable
 route. ChatGPT (plan can't use Codex), Perplexity and Meta AI have no usable $0 CLI, so they get
@@ -333,8 +334,10 @@ sign-off → consulting report.
   pulled from sources into the report, dispute round, golden-set eval script (`evals/`).
 
 - 2026-12-15: Local web page, not desktop app. Perplexity-style UI.
+- 2026-12-16: **One chat per AI per project.** Each run gets a project ID (`ROS-XXXX`). Every message sent to a platform starts with `[ResearchOS project ROS-XXXX · <title>]`, so chats are findable in each platform's history. The first research call opens one chat per model; peer review and follow-ups continue that same chat (Claude: `--session-id`/`--resume`; Gemini: agy `--conversation`; browser sites: the chat URL). Chat handles are saved in `state.json` → `threads`, shown in the UI ("Open this project's ChatGPT chat") and listed in the report's method section. Judge-only steps (brief, matrix, verify, verdict, report) stay throwaway calls and never open web chats. A reviewer can recognise its own answer in its own chat, so its vote on itself is dropped from the peer ranking. A new run = a new project = new chats; there is no reuse across projects.
 - 2026-12-16: Gemini route moved from Gemini CLI to Antigravity CLI (`agy -p --output-format json --mode plan`): Google shut Gemini CLI for personal accounts. Still $0 (free weekly quota). `researchos login` opens plain Chrome because Google sign-in blocks automated Chrome.
 - 2026-12-15: Models = Claude, ChatGPT, Gemini, Perplexity, Muse; user ticks which to use per run.
+- 2026-12-16: Meta AI (meta.ai) and Muse are separate Meta products. Keep Meta AI (id `metaai`, browser) and add Muse (id `muse`) through `/Applications/Muse.app` (download: https://ai.meta.com/muse/download/). Muse questions go only into a side chat, never the main chat with the user's assistant.
 - 2026-12-15: $0 extra is a hard requirement → CLIs + scripted browser + Paste mode; paid APIs
   optional, off by default.
 - 2026-12-15: Judge rotates among CLI models for now and is always named; final judge choice deferred.

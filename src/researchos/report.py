@@ -89,7 +89,7 @@ async def render(run, rep):
     html = env.get_template("report.html").render(others=others,
         r=rep, v=v, st=st, sections=sections, sources=src, disagreements=dis, scores=scores, dm=dm,
         md=lambda t: to_html(t, src), judge=name(st["judge"]),
-        switches=st.get("judge_switches", []),
+        switches=st.get("judge_switches", []), names={m: name(m) for m in st["models"]},
         models=[{"name": name(m), **info} for m, info in st["models"].items()],
         date=dt.date.today().strftime("%B %-d, %Y"), css=(TEMPLATES / "report.css").read_text())
     out = run.dir / "report.html"

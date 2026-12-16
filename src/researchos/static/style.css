@@ -62,7 +62,7 @@ main { flex: 1; min-width: 0; padding: 40px 48px 120px; }
 .chip.on { border-color: var(--ink); color: var(--ink); }
 .chip:disabled { opacity: .4; cursor: not-allowed; }
 .dot { width: 7px; height: 7px; border-radius: 99px; background: var(--soft); }
-.chip.on .dot.cli { background: var(--ok); } .chip.on .dot.browser { background: #6d5bd0; }
+.chip.on .dot.cli { background: var(--ok); } .chip.on .dot.browser { background: #6d5bd0; } .chip.on .dot.app { background: #c2410c; }
 .depth { display: flex; align-items: center; gap: 12px; font-size: 14px; }
 .depth input { width: 180px; accent-color: var(--ink); }
 .folder { font-size: 13px; color: var(--muted); }
@@ -113,7 +113,7 @@ a.cite { display: inline-block; min-width: 18px; padding: 0 5px; font: 500 11px/
 a.cite:hover { background: var(--ink); color: #fff; }
 .badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; margin: 0 4px 2px 0; background: var(--hair-soft); color: var(--ink); white-space: nowrap; }
 .b-claude { background: #f4e4d8; } .b-chatgpt { background: #dcefe6; } .b-gemini { background: #dde7f6; }
-.b-perplexity { background: #d8eef0; } .b-muse { background: #e9e0f6; }
+.b-perplexity { background: #d8eef0; } .b-metaai { background: #e9e0f6; } .b-muse { background: #f6e4d8; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 8px 0 18px; }
 th { text-align: left; font: 600 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--ink); padding: 8px 8px 8px 0; }
 td { border-bottom: 1px solid var(--hair); padding: 9px 8px 9px 0; vertical-align: top; }
@@ -133,3 +133,6 @@ td.c { text-align: center; color: var(--ink); }
 .signoff { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 28px; border-top: 1px solid var(--hair); padding-top: 18px; }
 #report-out { display: flex; gap: 8px; }
 @media (max-width: 800px) { .rail { display: none; } main { padding: 24px 18px 80px; } h1 { font-size: 32px; } }
+
+.chat-link { display: inline-block; margin-top: 6px; font-size: 13px; color: inherit; opacity: .75; }
+.chat-link:hover { opacity: 1; }
