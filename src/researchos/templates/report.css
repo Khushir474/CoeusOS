@@ -1,0 +1,56 @@
+/* Report styling. Tokens from DESIGN.md (ElevenLabs-inspired): warm ink on paper, light serif display. */
+:root {
+  --ink: #0c0a09; --body: #3f3c39; --muted: #777169; --hair: #e7e5e4; --hair-soft: #f0efed;
+  --paper: #ffffff; --wash: #fafafa; --ok: #16a34a; --bad: #dc2626; --amber: #b45309;
+  --serif: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+  --sans: 'Inter', -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--wash); }
+body { margin: 0; font: 400 15.5px/1.6 var(--sans); color: var(--body); letter-spacing: .01em; }
+article { max-width: 760px; margin: 0 auto; padding: 72px 40px 96px; background: var(--paper); }
+h1, h2, h3 { color: var(--ink); font-family: var(--serif); font-weight: 300; }
+h1 { font-size: 46px; line-height: 1.08; letter-spacing: -.02em; margin: 12px 0 12px; }
+h2 { font-size: 27px; line-height: 1.2; letter-spacing: -.01em; margin: 56px 0 14px; }
+h3 { font-size: 19px; font-weight: 400; margin: 28px 0 8px; }
+p { margin: 0 0 14px; }
+a { color: var(--ink); text-decoration-color: var(--hair); text-underline-offset: 3px; }
+strong { color: var(--ink); font-weight: 600; }
+.label, .eyebrow { font: 600 11.5px/1.4 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+h2.label { margin-top: 56px; }
+.muted { color: var(--muted); } .small { font-size: 13px; }
+.cover { border-bottom: 1px solid var(--hair); padding-bottom: 28px; }
+.subtitle { font: 300 21px/1.4 var(--serif); color: var(--body); }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 24px 0 0; font-size: 13.5px; }
+.meta dt { font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.meta dd { margin: 2px 0 0; color: var(--ink); }
+.conf-high { color: var(--ok); } .conf-medium { color: var(--amber); } .conf-low { color: var(--bad); }
+.lead, .lead p { font: 300 22px/1.45 var(--serif); color: var(--ink); }
+.points { padding-left: 18px; } .points li { margin: 6px 0; }
+.callout { margin: 24px 0; padding: 18px 22px; background: var(--hair-soft); border-radius: 14px; }
+.callout .label { display: block; margin-bottom: 6px; }
+.callout p:last-child { margin-bottom: 0; }
+a.cite { display: inline-block; min-width: 16px; padding: 0 4px; margin: 0 1px; font: 500 10.5px/16px var(--sans);
+  text-align: center; vertical-align: 2px; color: var(--ink); background: var(--hair-soft);
+  border-radius: 8px; text-decoration: none; }
+.exhibit { margin: 24px 0; }
+.exhibit figcaption { font: 400 15px/1.4 var(--sans); color: var(--ink); margin-bottom: 10px; }
+.exhibit figcaption .label { margin-right: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font: 600 11px var(--sans); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--muted); border-bottom: 1px solid var(--ink); padding: 8px 10px 8px 0; }
+td { border-bottom: 1px solid var(--hair); padding: 9px 10px 9px 0; vertical-align: top; }
+td p { margin: 0; }
+td.score { font-variant-numeric: tabular-nums; text-align: center; }
+td.s5, td.s4 { color: var(--ok); font-weight: 600; } td.s1, td.s2 { color: var(--bad); }
+.src { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.dis { border-left: 2px solid var(--hair); padding-left: 16px; margin: 18px 0; }
+.dis ul { padding-left: 16px; } .who { font-weight: 600; color: var(--ink); margin-right: 4px; }
+.refs ol { padding-left: 26px; font-size: 13px; } .refs li { margin: 6px 0; word-break: break-word; }
+.refmeta { display: block; color: var(--muted); font-size: 12px; }
+.method { font-size: 13.5px; border-top: 1px solid var(--hair); margin-top: 56px; }
+@media print {
+  html, article { background: #fff; } article { padding: 0; max-width: none; }
+  h2 { break-after: avoid; } .exhibit, .dis, tr { break-inside: avoid; }
+  .cover { min-height: 40vh; }
+}

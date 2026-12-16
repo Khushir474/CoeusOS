@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResearchOS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<aside class="rail">
+  <a class="brand" href="#" data-nav="ask">ResearchOS</a>
+  <button class="new" data-nav="ask">+ New</button>
+  <p class="label">Recent</p>
+  <nav id="history"></nav>
+</aside>
+
+<main>
+  <!-- ASK -->
+  <section id="v-ask" class="view">
+    <div class="ask-wrap">
+      <h1>What do you want to figure out?</h1>
+      <form id="ask">
+        <div class="box">
+          <textarea id="q" rows="3" placeholder="Ask a question, or describe an idea you want the best solution for…" required></textarea>
+          <textarea id="links" rows="2" class="hidden" placeholder="Paste links, one per line"></textarea>
+          <div id="filelist" class="filelist"></div>
+          <div class="box-row">
+            <label class="icon-btn" title="Attach files">📎<input id="files" type="file" multiple hidden
+              accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.html,.png,.jpg,.jpeg"></label>
+            <button type="button" class="icon-btn" id="toggle-links" title="Paste links">🔗</button>
+            <div class="seg" id="mode">
+              <button type="button" data-mode="research" class="on">Research</button>
+              <button type="button" data-mode="solve">Solve</button>
+            </div>
+            <span class="grow"></span>
+            <button class="go" id="go" title="Start">↑</button>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="chips" id="models"></div>
+          <div class="depth">
+            <label for="depth">Depth <b id="depth-name"></b></label>
+            <input id="depth" type="range" min="1" max="4" step="1">
+            <span class="muted" id="estimate"></span>
+          </div>
+          <div class="folder"><span class="label">Save to</span> <span id="outdir"></span>
+            <button type="button" class="link" id="pick">Change</button></div>
+        </div>
+        <p class="error" id="ask-error"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- BRIEF -->
+  <section id="v-brief" class="view hidden">
+    <div class="narrow">
+      <p class="label">Step 1 of 2 · Check the brief</p>
+      <h2 id="brief-title"></h2>
+      <p class="muted">Every model gets this exact brief. Edit anything, then start. Judge for this run: <b id="brief-judge"></b> (rotating).</p>
+      <div class="brief">
+        <label>Question<textarea id="b-question" rows="3"></textarea></label>
+        <label>Goal<textarea id="b-goal" rows="2"></textarea></label>
+        <label>Scope<textarea id="b-scope" rows="2"></textarea></label>
+        <label>Criteria <span class="muted">(one per line)</span><textarea id="b-criteria" rows="4"></textarea></label>
+        <label>A complete answer contains<textarea id="b-done" rows="2"></textarea></label>
+      </div>
+      <button class="primary" id="start">Start research</button>
+    </div>
+  </section>
+
+  <!-- RUN + ANSWER -->
+  <section id="v-run" class="view hidden">
+    <header class="run-head">
+      <p class="label" id="run-mode"></p>
+      <h2 id="run-title"></h2>
+      <p class="muted" id="run-meta"></p>
+      <ol class="steps" id="steps"></ol>
+    </header>
+    <div class="cards" id="cards"></div>
+    <p class="error" id="run-error"></p>
+
+    <div id="answer" class="hidden">
+      <nav class="tabs" id="tabs">
+        <button data-tab="answer" class="on">Answer</button>
+        <button data-tab="compare">Compare</button>
+        <button data-tab="matrix">Matrix</button>
+        <button data-tab="sources">Sources</button>
+        <button data-tab="log">Log</button>
+      </nav>
+      <div class="tab" id="t-answer"></div>
+      <div class="tab hidden" id="t-compare"></div>
+      <div class="tab hidden" id="t-matrix"></div>
+      <div class="tab hidden" id="t-sources"></div>
+      <div class="tab hidden" id="t-log"></div>
+
+      <div id="followups"></div>
+      <form id="followup" class="followup">
+        <input id="fq" placeholder="Ask a follow-up…" autocomplete="off">
+        <button class="go">↑</button>
+      </form>
+      <div class="signoff">
+        <div id="report-out"></div>
+        <button class="primary" id="report">Sign off &amp; create report</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

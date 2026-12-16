@@ -1,6 +1,6 @@
 # ResearchOS — PRD (MVP)
 
-Status: **draft, awaiting review + build permission** · Last updated: 2026-12-15
+Status: **Sprint 1 built (branch `spike-adapters`)** · Last updated: 2026-12-15
 Working name: ResearchOS (rename anytime). Location: `~/Projects/ResearchOS`.
 Long-term vision and later-sprint backlog: `docs/VISION.md`.
 
@@ -61,13 +61,15 @@ What costs what:
 | Model | Your access | MVP route | Extra $ | Web search |
 |---|---|---|---|---|
 | Claude | Claude subscription | `claude -p` CLI (WebSearch + WebFetch tools) | $0 | yes |
-| ChatGPT | ChatGPT subscription | `codex --search exec` CLI (logged in ✅) | $0 | yes |
-| Gemini | Google account (free) | `gemini -p` CLI, Google login, free tier | $0 | yes (built-in Google Search tool) |
+| ChatGPT | ChatGPT plan | Scripted browser on chatgpt.com (Codex CLI refuses GPT models on this plan — see §16) | $0 | yes |
+| Gemini | Google account (free) | Antigravity CLI `agy -p` (Gemini CLI dropped personal accounts 2026-06-18), Google login, free weekly quota | $0 | yes (built-in search) |
 | Perplexity | Perplexity subscription | Scripted browser: opens `perplexity.ai/search?q=…` in the tool's logged-in window, waits, reads answer + source list | $0 | yes, native |
-| Muse (Meta) | meta.ai, free | Scripted browser on meta.ai | $0 | as meta.ai provides |
+| Meta AI | meta.ai, free | Scripted browser on meta.ai | $0 | as meta.ai provides |
+| Muse (Meta) | Muse Mac app, free | Keyboard/mouse events into the app, OCR (macOS Vision) of its window out; one dedicated side chat | $0 | as Muse provides |
 
-Why this split: CLIs exist for Claude, ChatGPT and Gemini, so they get the stable route. Perplexity
-and Muse have no subscription CLI and their APIs cost money, so they get the browser route.
+Why this split: Claude and Gemini have official CLIs that run on your login, so they get the stable
+route. ChatGPT (plan can't use Codex), Perplexity and Meta AI have no usable $0 CLI, so they get
+the browser route.
 
 **Safety net — "Paste mode".** If a browser adapter breaks (site redesign, captcha, logged out),
 the run doesn't fail: that model's card shows **Open & copy** → the tool copies the brief to your
@@ -112,7 +114,7 @@ You: idea/question + files + links + ticked models + depth + mode
 **Why blind:** a model shown another's answer tends to agree with it, or favour its own style.
 
 **Judge = rotating (provisional; final choice deferred).**
-- Pool: the CLI models you ticked (Claude, ChatGPT, Gemini). Browser models can't be judges:
+- Pool: the CLI models you ticked (Claude, Gemini; ChatGPT left the pool when it moved to browser). Browser models can't be judges:
   the judge needs a very long prompt and strict JSON output, which web chat boxes handle badly.
 - Rotation: round-robin across runs (stored in `settings.json`), skipping any model that failed
   this run. You can override the judge per run from a dropdown.
@@ -200,9 +202,9 @@ Format to match: a McKinsey/BCG-style written brief, not a chatbot dump.
 | Piece | Choice | Why |
 |---|---|---|
 | Backend | Python 3.12 + FastAPI, run with `uv` | Async (calls 5 models at once), `uv` = one-command setup |
-| Frontend | Plain HTML/CSS/JS served by FastAPI, live updates over Server-Sent Events | No build step; enough for 4 screens |
-| CLI models | `asyncio` subprocess: `claude`, `codex`, `gemini` | Official, run on your logins |
-| Browser models | Playwright with a **persistent profile** in `~/.researchos/browser/` | You log into Perplexity and meta.ai once in that window; it stays logged in. Same library also prints the PDF |
+| Frontend | Plain HTML/CSS/JS served by FastAPI; page polls run state every 2 s | No build step; polling survives page reloads, simpler than SSE |
+| CLI models | `asyncio` subprocess: `claude`, `agy` (Gemini), with a minimal environment | Official, run on your logins; minimal env keeps your personal agent hooks/styles out of answers |
+| Browser models | Playwright driving your installed Google Chrome with a **persistent profile** in `~/.researchos/browser/` | You log into ChatGPT, Perplexity and meta.ai once in that window; it stays logged in. Same Chrome prints the PDF, so no extra browser download |
 | Storage | **One folder per run**, plain files (JSON/Markdown/JSONL log) | Nothing to install; every run is readable and deletable by hand |
 | File parsing | `pypdf`, `python-docx`, `openpyxl` | Small, standard |
 | Link reading | `httpx` + `trafilatura` | Reliable article-text extraction |
@@ -224,7 +226,7 @@ flowchart LR
   API --> P[Pipeline<br/>brief → fan-out → extract → review → check → judge]
   P --> C1[claude CLI]
   P --> C2[codex CLI]
-  P --> C3[gemini CLI]
+  P --> C3[agy CLI - Gemini]
   P --> B[Playwright, persistent profile]
   B --> B1[perplexity.ai]
   B --> B2[meta.ai]
@@ -244,10 +246,9 @@ route is a setting, not a rewrite.
 | Step | For | Status |
 |---|---|---|
 | Claude Code logged in | Claude | installed; login not yet checked |
-| Codex logged in with ChatGPT | ChatGPT | ✅ done |
-| `npm i -g @google/gemini-cli`, then `gemini` → sign in with Google | Gemini | not installed |
-| `uv run playwright install chromium` | browser models + PDF | — |
-| First launch opens the tool's browser window: log into Perplexity (and Meta if asked) once | Perplexity, Muse | — |
+| Antigravity CLI installer (`~/.local/bin/agy`), then `agy` → sign in with Google | Gemini | installed ✅; logged in ✅; tested with web search ✅ |
+| Google Chrome | browser models + PDF | installed ✅ |
+| `uv run researchos login`: log into ChatGPT, Perplexity and Meta AI (finish Meta's birthday prompt) once | ChatGPT, Perplexity, Muse | pending |
 
 Then: `uv run researchos` → browser opens. A model that isn't set up shows "not connected" and
 can't be ticked; the run works with the rest. No API keys needed.
@@ -322,8 +323,21 @@ sign-off → consulting report.
 
 ## 16. Decision log
 
+- 2026-12-15 (spike): ChatGPT account's plan doesn't include Codex; Codex CLI refuses every GPT model on it
+  (only an internal review model answers). ChatGPT moved to the browser route; judge pool is now Claude + Gemini.
+- 2026-12-15 (spike): chatgpt.com answers via the browser even logged out; Perplexity needs login;
+  meta.ai shows a one-time birthday prompt. `researchos login` handles all three once.
+- 2026-12-15 (build): a browser answer only counts if our question appears on the page (prevents
+  landing-page text being mistaken for an answer). Uses polling, not SSE.
+- 2026-12-15 (build): report lists only sources it actually cites; the rest stay in `sources.json`.
+- Deferred to Sprint 2: "exclude model" button on the Answer screen (re-judge without it), images
+  pulled from sources into the report, dispute round, golden-set eval script (`evals/`).
+
 - 2026-12-15: Local web page, not desktop app. Perplexity-style UI.
+- 2026-12-16: **One chat per AI per project.** Each run gets a project ID (`ROS-XXXX`). Every message sent to a platform starts with `[ResearchOS project ROS-XXXX · <title>]`, so chats are findable in each platform's history. The first research call opens one chat per model; peer review and follow-ups continue that same chat (Claude: `--session-id`/`--resume`; Gemini: agy `--conversation`; browser sites: the chat URL). Chat handles are saved in `state.json` → `threads`, shown in the UI ("Open this project's ChatGPT chat") and listed in the report's method section. Judge-only steps (brief, matrix, verify, verdict, report) stay throwaway calls and never open web chats. A reviewer can recognise its own answer in its own chat, so its vote on itself is dropped from the peer ranking. A new run = a new project = new chats; there is no reuse across projects.
+- 2026-12-16: Gemini route moved from Gemini CLI to Antigravity CLI (`agy -p --output-format json --mode plan`): Google shut Gemini CLI for personal accounts. Still $0 (free weekly quota). `researchos login` opens plain Chrome because Google sign-in blocks automated Chrome.
 - 2026-12-15: Models = Claude, ChatGPT, Gemini, Perplexity, Muse; user ticks which to use per run.
+- 2026-12-16: Meta AI (meta.ai) and Muse are separate Meta products. Keep Meta AI (id `metaai`, browser) and add Muse (id `muse`) through `/Applications/Muse.app` (download: https://ai.meta.com/muse/download/). Muse questions go only into a side chat, never the main chat with the user's assistant.
 - 2026-12-15: $0 extra is a hard requirement → CLIs + scripted browser + Paste mode; paid APIs
   optional, off by default.
 - 2026-12-15: Judge rotates among CLI models for now and is always named; final judge choice deferred.
