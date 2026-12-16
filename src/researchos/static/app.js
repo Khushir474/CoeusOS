@@ -188,7 +188,13 @@ $("#cards").addEventListener("click", async (e) => {
 
 // ---------- Answer ----------
 const badge = (m) => `<span class="badge b-${m}">${esc(name(m))}</span>`;
-const STATUS_CLASS = { verified: "ok", supported: "ok", disputed: "warn", unsupported: "bad" };
+const STATUS_CLASS = { verified: "ok", supported: "ok", disputed: "warn", unconfirmed: "bad" };
+const STATUS_TIP = {
+  verified: "A source we fetched confirms it.",
+  supported: "Credible, but rests on sources we didn't or couldn't check, or is only partly confirmed.",
+  disputed: "Sources or models conflict on this.",
+  unconfirmed: "No source we could check backs it. Not necessarily false — often the shop's page blocked our checker. Treat with care.",
+};
 
 function renderAnswer(st) {
   $("#answer").classList.remove("hidden");
@@ -197,7 +203,7 @@ function renderAnswer(st) {
   const status = Object.fromEntries((v.claim_status || []).map((c) => [c.id, c.status]));
 
   $("#t-answer").innerHTML = `
-    ${v.recommendation ? `<div class="callout"><span class="label">Recommendation · confidence ${esc(v.confidence || "?")}</span><p>${esc(v.recommendation)}</p>
+    ${v.recommendation ? `<div class="callout"><span class="label">Recommendation · confidence ${esc(v.confidence || "?")}</span><p>${st.recommendation_html || esc(v.recommendation)}</p>
       ${v.confidence_reason ? `<p class="muted small">${esc(v.confidence_reason)}</p>` : ""}</div>` : ""}
     <div class="prose">${st.verdict_html || ""}</div>
     ${v.decision_matrix ? matrixTable(v.decision_matrix, labels) : ""}
@@ -210,25 +216,32 @@ function renderAnswer(st) {
       ${v.scores.filter((s) => labels[s.label]).map((s) => `<tr><td>${badge(labels[s.label])}</td><td>${esc(s.score)}/10</td><td>${esc(s.strengths)}</td><td>${esc(s.weaknesses)}</td>
       ${st.peer_ranking ? `<td>${esc(st.peer_ranking[labels[s.label]] ?? "—")}</td>` : ""}</tr>`).join("")}</table>` : ""}`;
 
-  $("#t-compare").innerHTML = `<div class="compare">${Object.entries(st.raw_html || {}).map(([m, h]) =>
-    `<div class="col"><div class="col-head">${badge(m)}</div><div class="prose small">${h}</div></div>`).join("")}</div>`;
+  $("#t-compare").innerHTML = `<div class="compare">${Object.keys(st.models).map((m) => {
+    const h = (st.raw_html || {})[m], s = st.models[m];
+    const why = s.status === "skipped" ? "Skipped — no answer to compare."
+      : s.status === "failed" ? `Failed: ${esc(s.error || "no answer")}`
+      : "No answer came back from this model.";
+    return `<div class="col"><div class="col-head">${badge(m)}${m === st.judge ? `<span class="muted small"> · also this run's judge</span>` : ""}</div>
+      ${h && h.trim() ? `<div class="prose small">${h}</div>` : `<p class="muted small">${why}</p>`}</div>`;
+  }).join("")}</div>`;
 
   const ms = Object.values(labels);
   const claims = st.claims?.claims || [];
   $("#t-matrix").innerHTML = `<p class="muted small">● said it · ✕ contradicted it · blank: didn't address it</p>
+    <p class="muted small legend">${Object.entries(STATUS_TIP).map(([k, t]) => `<span class="pill ${STATUS_CLASS[k]}">${k}</span> ${esc(t)}`).join("<br>")}</p>
     <table class="mx"><tr><th>Claim</th>${ms.map((m) => `<th>${badge(m)}</th>`).join("")}<th>Status</th></tr>
     ${claims.map((c) => {
       const by = Object.fromEntries(Object.entries(labels).map(([L, m]) => [m, (c.made_by || []).includes(L) ? "●" : (c.contradicted_by || []).includes(L) ? "✕" : ""]));
       return `<tr><td>${esc(c.text)}<div class="muted small">${esc(c.topic || "")}</div></td>${ms.map((m) => `<td class="c">${by[m]}</td>`).join("")}
-        <td><span class="pill ${STATUS_CLASS[status[c.id]] || ""}">${esc(status[c.id] || "—")}</span></td></tr>`;
+        <td>${pill(status[c.id])}</td></tr>`;
     }).join("")}</table>
     ${(st.claims?.gaps || []).length ? `<h3>Not covered by any model</h3><ul>${st.claims.gaps.map((g) => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}`;
 
   $("#t-sources").innerHTML = `<ol class="srcs">${src.map((s) => `<li id="src-${s.n}" value="${s.n}">
     <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>
     <div class="small">${(s.cited_by || []).map(badge).join("")}
-    <span class="pill ${s.support?.includes("supports") ? "ok" : s.fetch === "ok" ? "" : s.fetch === "not_checked" ? "" : "bad"}">
-      ${s.support?.length ? esc(s.support.join(", ")) : esc(s.fetch.replace("_", " "))}</span></div></li>`).join("")}</ol>`;
+    <span class="pill ${s.support?.includes("supports") ? "ok" : ["http_error", "unreachable"].includes(s.fetch) || s.support?.includes("contradicts") ? "bad" : ""}">
+      ${esc(s.check || s.fetch)}</span></div></li>`).join("")}</ol>`;
 
   $("#t-log").innerHTML = `<button class="link" id="reveal">Show run folder in Finder</button>
     <pre class="log">${(st.events || []).map((e) => esc(JSON.stringify(e))).join("\n")}</pre>`;
@@ -237,6 +250,11 @@ function renderAnswer(st) {
   $("#followups").innerHTML = (st.followups_html || []).map((f) =>
     `<div class="fu"><p class="fq">${esc(f.q)}</p><div class="prose">${f.a}</div><p class="muted small">Answered by ${esc(name(f.by))}</p></div>`).join("");
   if (st.report) reportLinks();
+}
+
+function pill(raw) {
+  const k = raw === "unsupported" ? "unconfirmed" : raw; // runs before 2026-12-16 said "unsupported"
+  return k ? `<span class="pill ${STATUS_CLASS[k] || ""}" title="${esc(STATUS_TIP[k] || "")}">${esc(k)}</span>` : "—";
 }
 
 function matrixTable(dm, labels) {

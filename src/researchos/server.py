@@ -9,7 +9,8 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import pipeline, report
-from .report import to_html
+from .pipeline import check_label
+from .report import cite_links, to_html
 from .models import MODELS, available
 from .pipeline import Run, load_json
 
@@ -92,7 +93,11 @@ def run_state(run_id: str):
     src = st["sources"] or []
     st["raw_html"] = {m: to_html((run.dir / f"raw/{m}.md").read_text(), [])
                       for m in st.get("models", {}) if (run.dir / f"raw/{m}.md").exists()}
+    for x in src:
+        x["check"] = check_label(x)
     st["verdict_html"] = to_html((st["verdict"] or {}).get("answer_md"), src)
+    rec = (st["verdict"] or {}).get("recommendation")
+    st["recommendation_html"] = cite_links(rec.replace("&", "&amp;").replace("<", "&lt;"), src) if rec else ""
     st["followups_html"] = [{**f, "a": to_html(f["a"], [])} for f in st.get("followups", [])]
     return st
 

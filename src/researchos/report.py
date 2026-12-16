@@ -7,6 +7,7 @@ import re
 import jinja2
 import markdown as md
 
+from .pipeline import check_label
 from . import prompts
 from .models import MODELS
 from .pipeline import load_json, save_json
@@ -15,11 +16,25 @@ TEMPLATES = pathlib.Path(__file__).parent / "templates"
 env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES), autoescape=True)
 
 
+CITE_RUN = re.compile(r"(?:\[\d+\](?:\s*,\s*)?)+")
+
+
 def cite_links(html, sources):
-    """[3] → superscript link to the reference list entry."""
-    known = {s["n"] for s in sources}
-    return re.sub(r"\[(\d+)\]", lambda m: (f'<a class="cite" href="#ref-{m[1]}">{m[1]}</a>'
-                                           if int(m[1]) in known else m[0]), html)
+    """[3][7] → one superscript group; each number links to the source list and shows its title +
+    check result on hover."""
+    by_n = {s["n"]: s for s in sources}
+
+    def one(n):
+        s = by_n[n]
+        tip = f"{s.get('title') or s.get('url', '')} — {check_label(s)}".replace('"', "&quot;")
+        return f'<a class="cite" href="#ref-{n}" title="{tip}">{n}</a>'
+
+    def group(m):
+        ns = [int(x) for x in re.findall(r"\d+", m[0])]
+        if not all(n in by_n for n in ns):
+            return m[0]
+        return "<sup>" + ",".join(one(n) for n in dict.fromkeys(ns)) + "</sup>" + (" " if m[0].endswith(" ") else "")
+    return CITE_RUN.sub(group, html)
 
 
 def to_html(text, sources):

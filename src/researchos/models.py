@@ -513,6 +513,8 @@ async def ask(model_id, prompt, search=True, timeout=600, thread=None, keep=Fals
         r = await _muse(prompt, timeout, thread)
     else:
         raise ModelError(f"unknown model {model_id}")
+    if not (r.get("text") or "").strip():
+        raise ModelError("returned an empty answer")
     r.setdefault("links", [])
     r["links"] = _merge_links(r["links"], r["text"])
     r["route"] = MODELS[model_id]["route"]

@@ -329,7 +329,7 @@ async def _execute(run, prompt):
                     "support": verdicts})
     save_json(run.dir / "sources.json", src)
     src_text = "\n".join(
-        f"[{s['n']}] {s['url']} | fetched: {s['fetch']} | supports claims: {','.join(s['support']) or '-'}"
+        f"[{s['n']}] {s['url']} | check: {check_label(s)}"
         f" | cited by responses: {','.join(L for L, m in labels.items() if m in s['cited_by'])}" for s in src)
 
     reviews_text, ranking = "", {}
@@ -376,6 +376,19 @@ def parse_ranking(text):
         if L not in seen:
             seen.append(L)
     return seen
+
+
+CHECK_WORDS = {"supports": "page confirms the claim", "partial": "page partly confirms the claim",
+               "contradicts": "page contradicts the claim", "not_found": "page loaded but doesn't mention the claim"}
+FETCH_WORDS = {"not_checked": "not checked (over this depth's limit)", "http_error": "site blocked or errored",
+               "unreachable": "site unreachable", "ok": "page loaded"}
+
+
+def check_label(s):
+    """One plain-language line per source; shared by the judge prompt, the UI and the report."""
+    if s.get("support"):
+        return "; ".join(dict.fromkeys(CHECK_WORDS.get(v, v) for v in s["support"]))
+    return FETCH_WORDS.get(s.get("fetch"), s.get("fetch") or "not checked")
 
 
 def _norm(u):

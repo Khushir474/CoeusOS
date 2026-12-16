@@ -140,15 +140,19 @@ Peer reviews (may be empty):
 {data_block(reviews or "(none)")}
 
 Return ONLY JSON with these keys:
-"answer_md": the synthesized answer in Markdown. Lead with the conclusion. Cite sources as [n] using the
-  numbers above. Prefer checked sources; say plainly when something rests only on unchecked sources,
-"recommendation": the single recommendation, 1-3 sentences,
+"answer_md": the synthesized answer in Markdown, written for a busy reader: open with a 2-3 sentence bottom
+  line, then short sections with headings, bullets and tables; no paragraph over 3 sentences. Cite sources as
+  [n] using the numbers above. Prefer confirmed sources; say plainly when something rests only on unconfirmed
+  ones. Describe source checks in plain words; never print internal status codes,
+"recommendation": the single recommendation, 1-3 sentences, with [n] citations,
 "confidence": "high" | "medium" | "low", "confidence_reason": one sentence,
 "disagreements": list of {{"topic", "positions": [{{"labels": [..], "position"}}], "assessment": which side the evidence favours and why}},
 "what_would_change": list of facts that would change the recommendation,
 "open_questions": list,
 "scores": list of {{"label", "score": 1-10, "strengths", "weaknesses"}},{solve}
-"claim_status": list of {{"id": claim id, "status": "verified" | "supported" | "disputed" | "unsupported"}}
+"claim_status": list of {{"id": claim id, "status": "verified" | "supported" | "disputed" | "unconfirmed"}}
+  (verified: a fetched source confirms it; supported: credible but only on unchecked sources or partly confirmed;
+  disputed: sources or answers conflict; unconfirmed: no source we could check backs it — not necessarily false)
 Reply with the JSON object only."""
 
 
