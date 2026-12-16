@@ -10,3 +10,4 @@
 - 2026-12-15: Browser scrape false positive: a blocked submit (login/birthday modal) leaves landing-page text that looks like an answer. Only accept text after our own question's echo.
 - 2026-12-15: Port 8765 is taken by another app on this Mac; server picks the next free port.
 - 2026-12-15: Playwright's bundled headless Chromium isn't downloaded; use `channel="chrome"` (installed Chrome) for PDF too.
+- 2026-12-16: Google sign-in blocks Playwright-launched Chrome ("This browser or app may not be secure"). `researchos login` now opens plain Chrome on the same profile; Playwright then launches with `ignore_default_args=["--use-mock-keychain"]`, otherwise cookies saved by plain Chrome don't decrypt (verified with a cookie round-trip test).

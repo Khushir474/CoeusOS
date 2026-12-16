@@ -50,12 +50,14 @@ def main() -> None:
 
 
 async def _login():
-    from .models import SITE, Browser
-    ctx = await Browser.context()
-    for s in SITE.values():
-        await (await ctx.new_page()).goto(s["home"])
-    print("Log into each tab (and finish any one-time prompts). Close the browser window when done.")
-    await ctx.wait_for_event("close", timeout=0)
+    # Plain Chrome, not Playwright: Google sign-in refuses automation-flagged browsers
+    # ("This browser or app may not be secure"). Same profile, so runs reuse these logins.
+    import subprocess
+    from .models import CHROME, PROFILE, SITE
+    PROFILE.mkdir(parents=True, exist_ok=True)
+    print("Log into each tab (and finish any one-time prompts). Quit Chrome (Cmd+Q) when done.")
+    subprocess.run([CHROME, f"--user-data-dir={PROFILE}", "--no-first-run",
+                    *(s["home"] for s in SITE.values())])
 
 
 async def _check():

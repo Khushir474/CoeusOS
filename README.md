@@ -8,9 +8,8 @@ get a consulting-style report (HTML + PDF). Runs on subscriptions you already ha
 
 ```bash
 uv sync
-uv run playwright install chromium           # for PDF export
 npm i -g @google/gemini-cli && gemini        # pick "Login with Google", then quit
-uv run researchos login                      # Chrome window: log into ChatGPT, Perplexity, Meta AI; close it
+uv run researchos login                      # Chrome window: log into ChatGPT, Perplexity, Meta AI (Google sign-in OK); quit Chrome (Cmd+Q)
 uv run researchos check                      # every model should say "pass"
 ```
 

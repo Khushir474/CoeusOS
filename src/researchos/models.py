@@ -16,6 +16,7 @@ import urllib.parse
 
 STATE = pathlib.Path.home() / ".researchos"
 PROFILE = STATE / "browser"
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 WORK = STATE / "work"  # empty cwd for CLIs, so no project files or instructions get picked up
 
 SYSTEM = ("You are a careful, independent research analyst. Write clear, complete, plain prose. "
@@ -124,7 +125,9 @@ class Browser:
                 PROFILE.mkdir(parents=True, exist_ok=True)
                 cls._pw = await async_playwright().start()
                 cls._ctx = await cls._pw.chromium.launch_persistent_context(
-                    str(PROFILE), channel="chrome", headless=False, viewport=None)
+                    str(PROFILE), channel="chrome", headless=False, viewport=None,
+                    # real Keychain, so cookies saved by `researchos login` (plain Chrome) decrypt
+                    ignore_default_args=["--use-mock-keychain"])
             return cls._ctx
 
     @classmethod
