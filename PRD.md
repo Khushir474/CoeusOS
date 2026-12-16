@@ -62,7 +62,7 @@ What costs what:
 |---|---|---|---|---|
 | Claude | Claude subscription | `claude -p` CLI (WebSearch + WebFetch tools) | $0 | yes |
 | ChatGPT | ChatGPT plan | Scripted browser on chatgpt.com (Codex CLI refuses GPT models on this plan — see §16) | $0 | yes |
-| Gemini | Google account (free) | `gemini -p` CLI, Google login, free tier | $0 | yes (built-in Google Search tool) |
+| Gemini | Google account (free) | Antigravity CLI `agy -p` (Gemini CLI dropped personal accounts 2026-06-18), Google login, free weekly quota | $0 | yes (built-in search) |
 | Perplexity | Perplexity subscription | Scripted browser: opens `perplexity.ai/search?q=…` in the tool's logged-in window, waits, reads answer + source list | $0 | yes, native |
 | Muse (Meta) | meta.ai, free | Scripted browser on meta.ai | $0 | as meta.ai provides |
 
@@ -202,7 +202,7 @@ Format to match: a McKinsey/BCG-style written brief, not a chatbot dump.
 |---|---|---|
 | Backend | Python 3.12 + FastAPI, run with `uv` | Async (calls 5 models at once), `uv` = one-command setup |
 | Frontend | Plain HTML/CSS/JS served by FastAPI; page polls run state every 2 s | No build step; polling survives page reloads, simpler than SSE |
-| CLI models | `asyncio` subprocess: `claude`, `gemini`, with a minimal environment | Official, run on your logins; minimal env keeps your personal agent hooks/styles out of answers |
+| CLI models | `asyncio` subprocess: `claude`, `agy` (Gemini), with a minimal environment | Official, run on your logins; minimal env keeps your personal agent hooks/styles out of answers |
 | Browser models | Playwright driving your installed Google Chrome with a **persistent profile** in `~/.researchos/browser/` | You log into ChatGPT, Perplexity and meta.ai once in that window; it stays logged in. Same Chrome prints the PDF, so no extra browser download |
 | Storage | **One folder per run**, plain files (JSON/Markdown/JSONL log) | Nothing to install; every run is readable and deletable by hand |
 | File parsing | `pypdf`, `python-docx`, `openpyxl` | Small, standard |
@@ -225,7 +225,7 @@ flowchart LR
   API --> P[Pipeline<br/>brief → fan-out → extract → review → check → judge]
   P --> C1[claude CLI]
   P --> C2[codex CLI]
-  P --> C3[gemini CLI]
+  P --> C3[agy CLI - Gemini]
   P --> B[Playwright, persistent profile]
   B --> B1[perplexity.ai]
   B --> B2[meta.ai]
@@ -245,7 +245,7 @@ route is a setting, not a rewrite.
 | Step | For | Status |
 |---|---|---|
 | Claude Code logged in | Claude | installed; login not yet checked |
-| `npm i -g @google/gemini-cli`, then `gemini` → sign in with Google | Gemini | installed ✅; login pending |
+| Antigravity CLI installer (`~/.local/bin/agy`), then `agy` → sign in with Google | Gemini | installed ✅; logged in ✅; tested with web search ✅ |
 | Google Chrome | browser models + PDF | installed ✅ |
 | `uv run researchos login`: log into ChatGPT, Perplexity and Meta AI (finish Meta's birthday prompt) once | ChatGPT, Perplexity, Muse | pending |
 
@@ -333,6 +333,7 @@ sign-off → consulting report.
   pulled from sources into the report, dispute round, golden-set eval script (`evals/`).
 
 - 2026-12-15: Local web page, not desktop app. Perplexity-style UI.
+- 2026-12-16: Gemini route moved from Gemini CLI to Antigravity CLI (`agy -p --output-format json --mode plan`): Google shut Gemini CLI for personal accounts. Still $0 (free weekly quota). `researchos login` opens plain Chrome because Google sign-in blocks automated Chrome.
 - 2026-12-15: Models = Claude, ChatGPT, Gemini, Perplexity, Muse; user ticks which to use per run.
 - 2026-12-15: $0 extra is a hard requirement → CLIs + scripted browser + Paste mode; paid APIs
   optional, off by default.

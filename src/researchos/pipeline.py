@@ -51,7 +51,7 @@ def pick_judge(ticked):
     """Round-robin over CLI judges, preferring ones the user ticked; persisted across runs."""
     pool = [m for m in JUDGES if m in ticked and available(m)] or [m for m in JUDGES if available(m)]
     if not pool:
-        raise ModelError("no judge available: install the claude or gemini CLI")
+        raise ModelError("no judge available: install the claude CLI or Antigravity CLI (agy, for Gemini)")
     s = settings()
     judge = pool[s["judge_idx"] % len(pool)]
     update_settings(judge_idx=s["judge_idx"] + 1)

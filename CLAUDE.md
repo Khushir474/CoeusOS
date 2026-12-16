@@ -14,7 +14,7 @@ Sprint 1 MVP built on branch `spike-adapters` (2026-12-15). Code: `src/researcho
 Run `uv run pytest -q` and `uv run researchos check` before and after changes.
 
 ## Rules
-- $0 extra is a hard requirement: CLIs (`claude -p`, `gemini -p`) for Claude/Gemini; scripted
+- $0 extra is a hard requirement: CLIs (`claude -p`, `agy -p`, Antigravity CLI) for Claude/Gemini; scripted
   Playwright + installed Chrome (persistent profile) for ChatGPT (plan blocks Codex), Perplexity, meta.ai;
   Paste mode as fallback. Paid APIs off by default. Never an AI-driven browser (burns tokens).
 - Judge rotates among CLI models and must be named in UI + report; every citation names its AI.

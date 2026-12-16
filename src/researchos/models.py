@@ -16,6 +16,7 @@ import urllib.parse
 
 STATE = pathlib.Path.home() / ".researchos"
 PROFILE = STATE / "browser"
+AGY = shutil.which("agy") or next((str(p) for p in [pathlib.Path.home() / ".local/bin/agy"] if p.exists()), None)
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 WORK = STATE / "work"  # empty cwd for CLIs, so no project files or instructions get picked up
 
@@ -41,8 +42,7 @@ def available(model_id):
     """Cheap readiness check for the model picker (real pings live in `researchos check`)."""
     m = MODELS[model_id]
     if model_id == "gemini":  # installed but not logged in = not available (it would fail every call)
-        return shutil.which("gemini") is not None and (
-            (pathlib.Path.home() / ".gemini" / "oauth_creds.json").exists() or "GEMINI_API_KEY" in os.environ)
+        return AGY is not None
     if m["route"] == "cli":
         return shutil.which(model_id) is not None
     return shutil.which("google-chrome") is not None or pathlib.Path("/Applications/Google Chrome.app").exists()
@@ -88,13 +88,15 @@ async def _claude(prompt, search, timeout):
 
 
 async def _gemini(prompt, search, timeout):
-    argv = ["gemini", "--output-format", "json", "-p", "Follow the instructions above."]
-    raw = await _run_cli(argv, (SYSTEM + "\n\n" + prompt) if search else prompt, timeout)
+    # Antigravity CLI: Gemini CLI stopped serving personal Google accounts on 2026-06-18.
+    # Prompt as an argument (print mode); plan mode keeps the agent from editing files.
+    argv = [AGY, "-p", SYSTEM + "\n\n" + prompt, "--output-format", "json", "--mode", "plan",
+            "--disable-slash-commands", "--print-timeout", f"{int(timeout)}s"]
+    raw = await _run_cli(argv, "", timeout + 30)
     d = parse_json(raw)
-    if not d or "response" not in d:
-        msg = (d or {}).get("error", {}).get("message") if isinstance(d, dict) else None
-        raise ModelError(msg or f"unexpected output: {raw[-400:]}")
-    return {"text": d["response"], "usage": {"stats": d.get("stats", {}).get("models")}}
+    if not d or d.get("status") != "SUCCESS":
+        raise ModelError((d or {}).get("error") or f"unexpected output: {raw[-400:]}")
+    return {"text": d["response"], "usage": d.get("usage")}
 
 
 # ---------- browser ----------
