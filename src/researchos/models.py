@@ -101,17 +101,26 @@ async def _claude(prompt, search, timeout, thread=None, keep=False):
                                                              "turns": d.get("num_turns")}}
 
 
+GEMINI_RULES = ("Use only your web search tool: never run commands, write files or open a browser "
+                "(they are blocked here and end the run with no answer). Stop after about 10 searches "
+                "and write the answer.")
+
+
 async def _gemini(prompt, search, timeout, thread=None):
     # Antigravity CLI: Gemini CLI stopped serving personal Google accounts on 2026-06-18.
-    # Prompt as an argument (print mode); plan mode keeps the agent from editing files.
-    argv = [AGY, "-p", SYSTEM + "\n\n" + prompt, "--output-format", "json", "--mode", "plan",
-            "--disable-slash-commands", "--print-timeout", f"{int(timeout)}s"]
-    if thread:
-        argv += ["--conversation", thread]
-    raw = await _run_cli(argv, "", timeout + 30)
-    d = parse_json(raw)
-    if not d or d.get("status") != "SUCCESS":
-        raise ModelError((d or {}).get("error") or f"unexpected output: {raw[-400:]}")
+    # Headless agy auto-denies commands; a denied tool ends the run with an empty answer, so on an
+    # empty answer we ask once, in the same conversation, for the write-up.
+    async def call(text, conv):
+        argv = [AGY, "-p", text, "--output-format", "json", "--disable-slash-commands",
+                "--print-timeout", f"{int(timeout)}s"] + (["--conversation", conv] if conv else [])
+        d = parse_json(await _run_cli(argv, "", timeout + 30))
+        if not d or d.get("status") != "SUCCESS":
+            raise ModelError((d or {}).get("error") or "unexpected output from agy")
+        return d
+    d = await call(f"{SYSTEM}\n{GEMINI_RULES}\n\n{prompt}", thread)
+    if not d["response"].strip() and d.get("conversation_id"):
+        d = await call("Write your complete final answer now from what you already found, in the format "
+                       "asked. Do not search again or run anything.", d["conversation_id"])
     return {"text": d["response"], "thread": d.get("conversation_id"), "usage": d.get("usage")}
 
 
