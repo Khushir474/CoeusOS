@@ -41,7 +41,8 @@ def index():
 @app.get("/api/config")
 def config():
     return {"models": [{"id": m, "name": v["name"], "route": v["route"], "judge": v["judge"],
-                        "web": v["web"], "available": available(m)} for m, v in MODELS.items()],
+                        "web": v["web"], "available": available(m),
+                        "quota_until": pipeline.settings().get("quota", {}).get(m)} for m, v in MODELS.items()],
             "settings": pipeline.settings()}
 
 
@@ -149,7 +150,7 @@ async def make_report(run_id: str):
     try:
         await report.generate(run)
     except Exception as e:
-        run.set(report_status="failed", report_error=str(e))
+        run.set(report_status="failed", report_error=str(e), phase=None)
         run.log("report_failed", error=f"{type(e).__name__}: {e}")
         raise HTTPException(500, f"report failed: {e}")
     run.set(report_status="done")

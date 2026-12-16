@@ -42,10 +42,13 @@ async def fetch_page(client: httpx.AsyncClient, url: str) -> dict:
         return {"url": url, "status": "unreachable", "error": type(e).__name__, "text": ""}
     if r.status_code >= 400:
         return {"url": url, "status": "http_error", "error": str(r.status_code), "text": ""}
-    html = r.text
-    text = trafilatura.extract(html, include_comments=False, include_tables=True) or ""
+    return page_record(url, str(r.url), r.text)
+
+
+def page_record(url, final_url, html, fallback_text=""):
+    text = trafilatura.extract(html, include_comments=False, include_tables=True) or fallback_text
     meta = trafilatura.extract_metadata(html)
-    return {"url": url, "final_url": str(r.url), "status": "ok", "text": text,
+    return {"url": url, "final_url": final_url, "status": "ok", "text": text,
             "title": getattr(meta, "title", None), "publisher": getattr(meta, "sitename", None),
             "date": getattr(meta, "date", None)}
 

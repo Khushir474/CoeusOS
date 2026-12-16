@@ -17,7 +17,9 @@ from .models import JUDGES, MODELS, STATE, ModelError, ask, available, parse_jso
 SETTINGS = STATE / "settings.json"
 INDEX = STATE / "runs.json"
 DEFAULT_OUT = pathlib.Path.home() / "Documents" / "ResearchOS"
-SOURCE_LIMIT = {1: 0, 2: 10, 3: 40, 4: 60}
+SOURCE_LIMIT = {1: 0, 2: 15, 3: 40, 4: 60}
+CONFIRM_LIMIT = {1: 0, 2: 6, 3: 12, 4: 20}  # unconfirmed claims the judge looks up a source for
+WORDS = {1: 200, 2: 300, 3: 450, 4: 600}  # answer length budget by depth
 PASTE_WAIT = 1800  # seconds a failed model waits for Retry / Paste / Skip before it is skipped
 
 
@@ -48,9 +50,28 @@ def update_settings(**kw):
     return s
 
 
+QUOTA = re.compile(r"quota|RESOURCE_EXHAUSTED|usage limit|rate limit", re.I)
+RESETS = re.compile(r"[Rr]esets in (?:(\d+)h)?(?:(\d+)m)?")
+
+
+def note_quota(m, err):
+    """A used-up plan allowance: remember until when, so judge picking skips the model (never silent)."""
+    if not QUOTA.search(err):
+        return False
+    h = RESETS.search(err)
+    secs = (int(h[1] or 0) * 3600 + int(h[2] or 0) * 60) if h and (h[1] or h[2]) else 3600
+    update_settings(quota={**settings().get("quota", {}), m: time.time() + secs})
+    return True
+
+
+def out_of_quota(m):
+    return settings().get("quota", {}).get(m, 0) > time.time()
+
+
 def pick_judge(ticked):
     """Round-robin over CLI judges, preferring ones the user ticked; persisted across runs."""
-    pool = [m for m in JUDGES if m in ticked and available(m)] or [m for m in JUDGES if available(m)]
+    ok = [m for m in JUDGES if available(m) and not out_of_quota(m)]
+    pool = [m for m in ok if m in ticked] or ok
     if not pool:
         raise ModelError("no judge available: install the claude CLI or Antigravity CLI (agy, for Gemini)")
     s = settings()
@@ -92,6 +113,10 @@ class Run:
         self.state["models"][m].update(kw)
         self.save()
 
+    def phase(self, text, typical=None):
+        """What is happening right now, for the progress line (not logged: the events log covers steps)."""
+        self.set(phase={"text": text, "typical": typical, "since": time.time()})
+
     def tagged(self, text):
         st = self.state
         return f"[ResearchOS project {st.get('tag', '?')} · {st.get('title') or st['question'][:60]}]\n\n{text}"
@@ -123,7 +148,8 @@ class Run:
     # ---- judge calls ----
     async def judge_json(self, step, prompt, search=False):
         """Call the run's judge; on failure try the other judge and record the switch (never silent)."""
-        order = [self.state["judge"]] + [j for j in JUDGES if j != self.state["judge"] and available(j)]
+        order = [self.state["judge"]] + [j for j in JUDGES if j != self.state["judge"] and available(j)
+                                         and not out_of_quota(j)]
         last_err = None
         for j in order:
             for attempt in (1, 2):
@@ -143,6 +169,8 @@ class Run:
                 except ModelError as e:
                     last_err = e
                     self.log("judge_step_failed", step=step, model=j, attempt=attempt, error=str(e))
+                    if note_quota(j, str(e)):
+                        break  # retrying a used-up allowance only wastes time
         raise ModelError(f"{step} failed on every judge: {last_err}")
 
 
@@ -217,6 +245,7 @@ async def execute(run, brief=None):
     if brief:
         st["brief"] = brief
     run.set(status="researching")
+    run.phase(f"Waiting for {len(st['models'])} models to research independently", "2–5 min")
     materials = (run.dir / "inputs" / "materials.md").read_text()
     depth, mode = st["depth"], st["mode"]
     prompt = prompts.research(st["brief"], mode, clip(materials, 30000), depth)
@@ -224,7 +253,7 @@ async def execute(run, brief=None):
     try:
         await _execute(run, prompt)
     except Exception as e:  # any failure is logged and shown, never swallowed
-        run.set(status="failed", error=f"{type(e).__name__}: {e}")
+        run.set(status="failed", phase=None, error=f"{type(e).__name__}: {e}")
         run.log("run_failed", error=f"{type(e).__name__}: {e}")
 
 
@@ -236,11 +265,16 @@ async def _answer(run, m, prompt):
         try:
             r = await run.ask_in_thread(m, prompt, search=True, timeout=timeout)
             run.model(m, status="done", secs=r["secs"], route=r["route"], usage=r.get("usage"))
+            ms = run.state["models"].values()
+            left = sum(x["status"] in ("queued", "running") for x in ms)
+            if left and run.state["status"] == "researching":
+                run.phase(f"{len(ms) - left} of {len(ms)} models answered; waiting for the rest", "a few min")
             run.log("model_done", model=m, secs=r["secs"], chars=len(r["text"]), links=len(r["links"]))
             return r
         except Exception as e:
             run.model(m, status="failed", error=str(e))
             run.log("model_failed", model=m, error=str(e))
+            note_quota(m, str(e))
             fut = asyncio.get_running_loop().create_future()
             run.pending[m] = fut
             try:
@@ -265,6 +299,13 @@ async def _execute(run, prompt):
     models = list(st["models"])
     results = await asyncio.gather(*(_answer(run, m, prompt) for m in models))
     got = {m: r for m, r in zip(models, results) if r}
+    real = await sources.unwrap_redirects([r["text"] for r in got.values()] + [l["url"] for r in got.values() for l in r["links"]])
+    if real:
+        run.log("redirects_unwrapped", count=len(real))
+        for r in got.values():
+            for fake, url in real.items():
+                r["text"] = r["text"].replace(fake, url)
+            r["links"] = [{**l, "url": real.get(l["url"], l["url"])} for l in r["links"]]
     for m, r in got.items():
         run.write(f"raw/{m}.md", r["text"])
         save_json(run.dir / f"raw/{m}.links.json", r["links"])
@@ -280,6 +321,7 @@ async def _execute(run, prompt):
     answers = "\n\n".join(f"=== Response {L} ===\n{prompts.data_block(clip(got[m]['text'], 25000))}"
                           for L, m in labels.items())
 
+    run.phase(f"{_name(st['judge'])} is pulling out and comparing every claim", "about 1 min")
     mx = await run.judge_json("matrix", prompts.matrix(st["brief"], st["mode"], answers))
     claims = mx.get("claims", [])
     save_json(run.dir / "claims.json", mx)
@@ -297,12 +339,36 @@ async def _execute(run, prompt):
 
     run.set(status="checking")
     limit = SOURCE_LIMIT[st["depth"]]
-    # check claim-backing URLs first, then the rest
+    # check claim-backing URLs first (claims more models made first), then the rest
+    claims.sort(key=lambda c: -len(c.get("made_by", [])))
     claim_urls = [u for c in claims for u in c.get("sources", [])]
     ranked = list(dict.fromkeys(claim_urls + [e["url"] for e in cited.values()]))
-    pages = await sources.fetch_all(ranked, limit) if limit else {}
+    pages = await _check_pages(run, ranked[:limit]) if limit else {}
+
+    # claims no fetched page backs: the judge searches for a source, then we fetch + check it ourselves
+    weak = [c for c in claims if not any(pages.get(u, {}).get("status") == "ok" for u in c.get("sources", []))]
+    weak = weak[:CONFIRM_LIMIT[st["depth"]]]
+    if weak:
+        run.phase(f"{_name(st['judge'])} is searching for sources for {len(weak)} unconfirmed claims", "1–3 min")
+        try:
+            found = await run.judge_json("confirm", prompts.confirm(st["brief"], weak), search=True)
+        except ModelError as e:
+            found = {}
+            run.log("confirm_failed", error=str(e))
+        by_id = {c["id"]: c for c in claims}
+        new = []
+        for r in found.get("results", []):
+            u, c = (r.get("url") or "").strip(), by_id.get(r.get("id"))
+            if c and u.startswith("http") and u not in c.setdefault("sources", []):
+                c["sources"].append(u)
+                cited.setdefault(_norm(u), {"url": u, "cited_by": set(), "found_by_check": True})
+                new.append(u)
+        run.log("confirm_done", asked=len(weak), found=len(new))
+        if new:
+            pages.update(await _check_pages(run, [u for u in dict.fromkeys(new) if u not in pages]))
+        save_json(run.dir / "claims.json", mx)
     run.log("sources_fetched", checked=len(pages), ok=sum(p["status"] == "ok" for p in pages.values()),
-            total_cited=len(cited))
+            via_chrome=sum(p.get("via") == "chrome" for p in pages.values()), total_cited=len(cited))
 
     items = []
     for c in claims:
@@ -313,8 +379,9 @@ async def _execute(run, prompt):
                 items.append({"key": f"{c['id']}|{u}", "claim": c["text"], "excerpt": ex})
     support = {}
     if items:
+        run.phase(f"{_name(st['judge'])} is checking {len(items)} claim–page pairs", "under a minute")
         try:
-            v = await run.judge_json("verify", prompts.verify(items[:60]))
+            v = await run.judge_json("verify", prompts.verify(items[:80]))
             support = {r["key"]: r["verdict"] for r in v.get("results", []) if "key" in r}
         except ModelError as e:
             run.log("verify_failed", error=str(e))
@@ -326,7 +393,7 @@ async def _execute(run, prompt):
         src.append({"n": i, "url": e["url"], "cited_by": sorted(e["cited_by"]),
                     "fetch": pg.get("status", "not_checked"), "title": pg.get("title"),
                     "publisher": pg.get("publisher"), "date": pg.get("date"),
-                    "support": verdicts})
+                    "support": verdicts, "via": pg.get("via"), "found_by_check": e.get("found_by_check", False)})
     save_json(run.dir / "sources.json", src)
     src_text = "\n".join(
         f"[{s['n']}] {s['url']} | check: {check_label(s)}"
@@ -335,6 +402,7 @@ async def _execute(run, prompt):
     reviews_text, ranking = "", {}
     if st["depth"] >= 3:
         run.set(status="reviewing")
+        run.phase("Models are reviewing each other's anonymous answers", "1–3 min")
         reviewers = [m for m in got if MODELS[m]["judge"]]
         revs = await asyncio.gather(*(_review(run, m, answers) for m in reviewers))
         positions = {}
@@ -351,11 +419,12 @@ async def _execute(run, prompt):
         st["peer_ranking"] = {labels[L]: v for L, v in ranking.items() if L in labels}
 
     run.set(status="judging")
+    run.phase(f"{_name(st['judge'])} is weighing the evidence and writing the answer", "1–2 min")
     v = await run.judge_json("verdict", prompts.verdict(st["brief"], st["mode"], answers, claims, src_text,
-                                                        reviews_text))
+                                                        reviews_text, WORDS[st["depth"]]))
     save_json(run.dir / "verdict.json", v)
     run.write("verdict.md", v.get("answer_md", ""))
-    run.set(status="done", finished=dt.datetime.now().isoformat(timespec="seconds"))
+    run.set(status="done", phase=None, finished=dt.datetime.now().isoformat(timespec="seconds"))
     run.log("run_done")
 
 
@@ -380,15 +449,41 @@ def parse_ranking(text):
 
 CHECK_WORDS = {"supports": "page confirms the claim", "partial": "page partly confirms the claim",
                "contradicts": "page contradicts the claim", "not_found": "page loaded but doesn't mention the claim"}
-FETCH_WORDS = {"not_checked": "not checked (over this depth's limit)", "http_error": "site blocked or errored",
+FETCH_WORDS = {"not_checked": "not checked (over this depth's limit)", "http_error": "site blocked our checker",
                "unreachable": "site unreachable", "ok": "page loaded"}
 
 
 def check_label(s):
     """One plain-language line per source; shared by the judge prompt, the UI and the report."""
     if s.get("support"):
-        return "; ".join(dict.fromkeys(CHECK_WORDS.get(v, v) for v in s["support"]))
-    return FETCH_WORDS.get(s.get("fetch"), s.get("fetch") or "not checked")
+        out = "; ".join(dict.fromkeys(CHECK_WORDS.get(v, v) for v in s["support"]))
+    else:
+        out = FETCH_WORDS.get(s.get("fetch"), s.get("fetch") or "not checked")
+    return out + (" (opened in Chrome)" if s.get("via") == "chrome" else "")
+
+
+def _name(m):
+    return MODELS[m]["name"]
+
+
+async def _check_pages(run, urls):
+    """Plain fetch first; pages that are blocked or drawn by scripts get a second try in real Chrome."""
+    if not urls:
+        return {}
+    run.phase(f"Checking {len(urls)} cited pages", "under a minute")
+    pages = await sources.fetch_all(urls, lambda n, t: run.phase(f"Checking cited pages: {n} of {t}", "under a minute"))
+    retry = [u for u, pg in pages.items() if sources.needs_browser(pg)]
+    if retry:
+        run.phase(f"Re-checking {len(retry)} blocked pages in Chrome", "about a minute")
+        try:
+            again = await sources.browser_fetch(retry, lambda n, t: run.phase(
+                f"Re-checking blocked pages in Chrome: {n} of {t}", "about a minute"))
+            for u, pg in again.items():  # keep the Chrome copy only if it got more text
+                if pg["status"] == "ok" and len(pg["text"]) > len(pages[u].get("text") or ""):
+                    pages[u] = pg
+        except Exception as e:
+            run.log("chrome_recheck_failed", error=str(e))
+    return pages
 
 
 def _norm(u):

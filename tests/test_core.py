@@ -84,3 +84,16 @@ def test_muse_view_and_answer():
     assert (view, chat) == ("side", "Research title") and box["text"].startswith("Message in")
     found, ans = _muse_answer(side, rect, "What is the capital of France? Answer briefly.")
     assert found and ans == ["Paris is the capital."]
+
+
+def test_quota_noted_and_skipped(tmp_path, monkeypatch):
+    from researchos import pipeline
+    monkeypatch.setattr(pipeline, "SETTINGS", tmp_path / "s.json", raising=False)
+    store = {}
+    monkeypatch.setattr(pipeline, "settings", lambda: {"judge_idx": 0, **store})
+    monkeypatch.setattr(pipeline, "update_settings", lambda **kw: store.update(kw))
+    assert not pipeline.note_quota("gemini", "exit 1: timeout")
+    assert pipeline.note_quota("gemini", "RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 165h17m31s.")
+    assert pipeline.out_of_quota("gemini") and not pipeline.out_of_quota("claude")
+    monkeypatch.setattr(pipeline, "available", lambda m: True)
+    assert pipeline.pick_judge(["claude", "gemini"]) == "claude"

@@ -95,6 +95,24 @@ Return ONLY JSON: {{"results": [{{"key": item key, "verdict": "supports" | "part
 "not_found" means the excerpt doesn't address the claim. Reply with the JSON object only."""
 
 
+def confirm(b, claims):
+    return f"""Fact-check each claim below against the live web. For each, search for the most authoritative
+page that confirms or refutes it: the official or primary source first (the seller's own product page, the
+company, the regulator), then reputable reporting. Open the page and copy the exact sentence that matters.
+Only give URLs of pages you actually opened; never guess a URL. If you find nothing, leave url empty.
+{DATA_RULE}
+
+Brief:
+{data_block(json.dumps(b, indent=1))}
+
+Claims:
+{data_block(json.dumps([dict(id=c["id"], text=c["text"]) for c in claims], indent=1))}
+
+Return ONLY JSON: {{"results": [{{"id": claim id, "url": page URL or "", "quote": exact sentence from that page,
+"verdict": "confirms" | "refutes" | "not_found"}}]}}
+Reply with the JSON object only."""
+
+
 def peer_review(b, answers):
     # Pattern from karpathy/llm-council stage 2: anonymous review ending in a strict ranking.
     return f"""You are reviewing independent answers to the same brief, labelled by letter only.
@@ -114,7 +132,7 @@ FINAL RANKING:
 2. Response Y"""
 
 
-def verdict(b, mode, answers, claims, sources, reviews):
+def verdict(b, mode, answers, claims, sources, reviews, words=300):
     solve = """
 "decision_matrix": {"criteria": [criteria names], "options": [{"name", "from": [labels], "scores": {criterion: 1-5}, "note"}]},
 "plan": ordered list of concrete next steps for the recommended solution,
@@ -140,12 +158,18 @@ Peer reviews (may be empty):
 {data_block(reviews or "(none)")}
 
 Return ONLY JSON with these keys:
-"answer_md": the synthesized answer in Markdown, written for a busy reader: open with a 2-3 sentence bottom
-  line, then short sections with headings, bullets and tables; no paragraph over 3 sentences. Cite sources as
-  [n] using the numbers above. Prefer confirmed sources; say plainly when something rests only on unconfirmed
-  ones. Describe source checks in plain words; never print internal status codes,
+"answer_md": the synthesized answer in Markdown, at most {words} words (tables don't count). Get straight to
+  the point: open with the answer in 1-2 sentences, then only what the reader needs to act — key numbers,
+  options compared in a table, the one or two caveats that change the decision. Cut everything else: no
+  restating the question, no methodology, no generic advice or disclaimers, no "it depends" without saying on
+  what. Every sentence must carry a fact, a number or a decision. Bullets over paragraphs; no paragraph over
+  3 sentences. Cite sources as [n] using the numbers above; prefer confirmed sources and flag in a few words
+  when a key number rests only on unconfirmed ones. Never print internal status codes,
 "recommendation": the single recommendation, 1-3 sentences, with [n] citations,
-"confidence": "high" | "medium" | "low", "confidence_reason": one sentence,
+"confidence": "high" | "medium" | "low" — rate the evidence for the recommendation itself: high when its
+  deciding facts are confirmed by fetched sources or agreed by independent sources; do not lower it for gaps
+  that don't affect the decision,
+"confidence_reason": one sentence: why, and the single check that would raise it,
 "disagreements": list of {{"topic", "positions": [{{"labels": [..], "position"}}], "assessment": which side the evidence favours and why}},
 "what_would_change": list of facts that would change the recommendation,
 "open_questions": list,
@@ -178,7 +202,9 @@ Rules:
 - Every section title is a full-sentence takeaway ("Vendor A wins on price but lacks AMS integrations"),
   never a label like "Pricing".
 - Sections are mutually exclusive and together cover the question. Each: claim, evidence, so-what.
-- Concrete examples and numbers; no filler, no throat-clearing, no generic advice.
+- Concrete examples and numbers; no filler, no throat-clearing, no generic advice, no methodology talk.
+- Short: each section body at most 120 words plus its exhibit; 3-5 sections. Every sentence carries a fact,
+  a number or a decision; cut anything the reader doesn't need to act.
 - Cite sources as [n] using only the numbers below. Never invent sources.
 - Add an exhibit (a table) wherever a comparison is clearer as a table. Title it with its takeaway.
 {DATA_RULE}

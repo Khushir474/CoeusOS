@@ -144,3 +144,11 @@ sup { line-height: 0; }
 sup a.cite { min-width: 0; padding: 0 1px; font: 600 11px/1 var(--sans); background: none; color: var(--accent, #0f766e); vertical-align: 0; text-decoration: none; }
 sup a.cite:hover { background: none; color: var(--ink); text-decoration: underline; }
 .legend { line-height: 2; }
+
+.phase { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: 14px; color: var(--ink); }
+.phase .muted { margin-left: 4px; }
+.spin { width: 14px; height: 14px; border: 2px solid var(--hair); border-top-color: var(--ink); border-radius: 50%;
+  animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; border-top-color: var(--hair); background: var(--ink); } }
+.chip small.quota { color: #b45309; }

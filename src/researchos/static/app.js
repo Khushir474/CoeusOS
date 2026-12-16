@@ -25,7 +25,8 @@ async function init() {
   $("#models").innerHTML = cfg.models.map((m) => `
     <button type="button" class="chip ${s.models.includes(m.id) && m.available ? "on" : ""}" data-model="${m.id}"
       ${m.available ? "" : "disabled title='Not installed — see README'"}>
-      <span class="dot ${m.route}"></span>${esc(m.name)}<small>${m.route === "cli" ? "CLI" : m.route === "app" ? "Mac app" : "browser"}</small></button>`).join("");
+      <span class="dot ${m.route}"></span>${esc(m.name)}<small>${m.route === "cli" ? "CLI" : m.route === "app" ? "Mac app" : "browser"}</small>
+      ${m.quota_until > Date.now() / 1000 ? `<small class="quota" title="Its free allowance is used up; it can still be ticked but will fail until then">allowance resets ${new Date(m.quota_until * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</small>` : ""}</button>`).join("");
   $("#depth").value = s.depth;
   $("#outdir").textContent = s.outdir;
   setMode(s.mode);
@@ -138,6 +139,7 @@ async function refresh() {
   $("#steps").innerHTML = STEPS.filter((s) => s !== "reviewing" || st.depth >= 3)
     .map((s) => `<li class="${STEPS.indexOf(s) < cur || st.status === "done" ? "past" : s === st.status ? "now" : ""}">${s}</li>`).join("");
   renderCards(st);
+  renderPhase(st);
   $("#run-error").textContent = st.status === "failed" ? `Run failed: ${st.error}` : "";
   if (st.status === "done") {
     clearInterval(poll);
@@ -145,6 +147,22 @@ async function refresh() {
     history();
   }
   if (st.status === "failed") clearInterval(poll);
+}
+
+// Live "what's happening now" line: step text + elapsed + typical duration. No fake percentages.
+let phaseTimer;
+function renderPhase(st) {
+  const ph = st.phase, el = $("#phase");
+  clearInterval(phaseTimer);
+  if (!ph || !ph.text) return el.classList.add("hidden");
+  const tick = () => {
+    const s = Math.max(0, Math.round(Date.now() / 1000 - ph.since));
+    el.innerHTML = `<span class="spin" aria-hidden="true"></span>${esc(ph.text)}…
+      <span class="muted">${s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}${ph.typical ? ` · usually ${esc(ph.typical)}` : ""}</span>`;
+  };
+  el.classList.remove("hidden");
+  tick();
+  phaseTimer = setInterval(tick, 1000);
 }
 
 function renderCards(st) {
@@ -232,14 +250,14 @@ function renderAnswer(st) {
     <table class="mx"><tr><th>Claim</th>${ms.map((m) => `<th>${badge(m)}</th>`).join("")}<th>Status</th></tr>
     ${claims.map((c) => {
       const by = Object.fromEntries(Object.entries(labels).map(([L, m]) => [m, (c.made_by || []).includes(L) ? "●" : (c.contradicted_by || []).includes(L) ? "✕" : ""]));
-      return `<tr><td>${esc(c.text)}<div class="muted small">${esc(c.topic || "")}</div></td>${ms.map((m) => `<td class="c">${by[m]}</td>`).join("")}
+      return `<tr><td>${esc(c.text)}<div class="muted small">${esc(c.topic || "")}${(c.sources || []).length ? "" : " · no source given by any model"}</div></td>${ms.map((m) => `<td class="c">${by[m]}</td>`).join("")}
         <td>${pill(status[c.id])}</td></tr>`;
     }).join("")}</table>
     ${(st.claims?.gaps || []).length ? `<h3>Not covered by any model</h3><ul>${st.claims.gaps.map((g) => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}`;
 
   $("#t-sources").innerHTML = `<ol class="srcs">${src.map((s) => `<li id="src-${s.n}" value="${s.n}">
     <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>
-    <div class="small">${(s.cited_by || []).map(badge).join("")}
+    <div class="small">${(s.cited_by || []).map(badge).join("")}${s.found_by_check ? `<span class="badge">found by fact-check</span>` : ""}
     <span class="pill ${s.support?.includes("supports") ? "ok" : ["http_error", "unreachable"].includes(s.fetch) || s.support?.includes("contradicts") ? "bad" : ""}">
       ${esc(s.check || s.fetch)}</span></div></li>`).join("")}</ol>`;
 
@@ -289,9 +307,15 @@ $("#followup").onsubmit = async (e) => {
 
 $("#report").onclick = async () => {
   $("#report").disabled = true; $("#report").textContent = "Writing report…";
+  // the POST waits for the whole report, so poll the run meanwhile to show the phase line
+  const watch = setInterval(async () => renderPhase(await api(`/api/runs/${runId}`)), 2000);
   try { await post(`/api/runs/${runId}/report`); reportLinks(); }
   catch (err) { $("#report-out").innerHTML = `<p class="error">${esc(err.message)}</p>`; }
-  finally { $("#report").disabled = false; $("#report").textContent = "Sign off & create report"; }
+  finally {
+    clearInterval(watch); renderPhase({});
+    $("#report").disabled = false;
+    if (!$("#report-out a")) $("#report").textContent = "Sign off & create report";
+  }
 };
 function reportLinks() {
   $("#report-out").innerHTML = `<a class="primary" href="/api/runs/${runId}/report.html" target="_blank">Open report</a>

@@ -69,6 +69,7 @@ async def generate(run):
     v = load_json(run.dir / "verdict.json", {})
     src = load_json(run.dir / "sources.json", [])
     src_text = "\n".join(f"[{s['n']}] {s.get('title') or ''} {s['url']} (fetched: {s['fetch']})" for s in src)
+    run.phase(f"{MODELS[st['judge']]['name']} is writing the report", "1–2 min")
     rep = await run.judge_json("report", prompts.report(st["brief"], st["mode"], v, src_text))
     save_json(run.dir / "report.json", rep)
     return await render(run, rep)
@@ -110,7 +111,9 @@ async def render(run, rep):
     out = run.dir / "report.html"
     out.write_text(html)
     pdf = run.dir / "report.pdf"
+    run.phase("Laying out the PDF", "a few seconds")
     await _pdf(out, pdf)
+    run.set(phase=None)
     run.set(report={"html": str(out), "pdf": str(pdf),
                     "generated": dt.datetime.now().isoformat(timespec="seconds")})
     run.log("report_done", html=str(out), pdf=str(pdf))
