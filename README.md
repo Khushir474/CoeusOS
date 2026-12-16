@@ -1,4 +1,4 @@
-# ResearchOS
+# CoeusOS (working name: ResearchOS)
 
 Ask one question (or describe one idea). Claude, ChatGPT, Gemini, Perplexity, Meta AI and Muse work on it
 independently; a rotating judge compares them, checks their sources, and writes one answer. Sign off and
