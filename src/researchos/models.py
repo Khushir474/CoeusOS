@@ -126,10 +126,16 @@ class Browser:
                 from playwright.async_api import async_playwright
                 PROFILE.mkdir(parents=True, exist_ok=True)
                 cls._pw = await async_playwright().start()
-                cls._ctx = await cls._pw.chromium.launch_persistent_context(
-                    str(PROFILE), channel="chrome", headless=False, viewport=None,
-                    # real Keychain, so cookies saved by `researchos login` (plain Chrome) decrypt
-                    ignore_default_args=["--use-mock-keychain"])
+                try:
+                    cls._ctx = await cls._pw.chromium.launch_persistent_context(
+                        str(PROFILE), channel="chrome", headless=False, viewport=None,
+                        # real Keychain, so cookies saved by `researchos login` (plain Chrome) decrypt
+                        ignore_default_args=["--use-mock-keychain"])
+                except Exception as e:
+                    await cls._pw.stop(); cls._pw = None
+                    if "already in use" in str(e) or "existing browser session" in str(e):
+                        raise ModelError("the tool's Chrome window (from `researchos login`) is still open — quit it with Cmd+Q") from e
+                    raise
             return cls._ctx
 
     @classmethod
