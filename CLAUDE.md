@@ -14,6 +14,7 @@ Sprint 1 MVP built on branch `spike-adapters` (2026-12-15). Code: `src/researcho
 Run `uv run pytest -q` and `uv run researchos check` before and after changes.
 
 ## Rules
+- Public repo: no secrets, keys, personal details (names, emails, plan tiers) or references to the owner's other projects. Grep before every push.
 - One chat per AI per project: prompts carry `[ResearchOS project ROS-XXXX · title]`; continue via `state.threads` (PRD decision log 2026-12-16).
 - $0 extra is a hard requirement: CLIs (`claude -p`, `agy -p`, Antigravity CLI) for Claude/Gemini; scripted
   Playwright + installed Chrome (persistent profile) for ChatGPT (plan blocks Codex), Perplexity, meta.ai; Muse via its Mac app (`_muse` in models.py: CGEvent clicks, paste, Vision OCR);
